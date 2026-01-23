@@ -150,7 +150,8 @@ class TestE2EWithRealImages:
 
         assert result.exit_code == 0
         content = output.read_text()
-        assert 'stroke-width="2.5"' in content
+        # stroke-width is scaled by 1/scale_factor (0.1), so 2.5 becomes 25.0
+        assert 'stroke-width="25.0"' in content
 
 
 @pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")

@@ -174,7 +174,8 @@ class TestPipeline:
         process(sample_image, output_path, stroke_width=3.5)
 
         content = output_path.read_text()
-        assert 'stroke-width="3.5"' in content
+        # stroke-width is scaled by 1/scale_factor (0.1), so 3.5 becomes 35.0
+        assert 'stroke-width="35.0"' in content
 
 
 @pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
