@@ -10,24 +10,22 @@ from click.testing import CliRunner
 from outline.cli import main
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff"}
 
-# Test images for variety in visual output
-TEST_IMAGES = [
-    "remy-lamb.jpg",
-    "emma-paper.jpeg",
-    "liza-yawn.jpg",
-    "sample_photo.png",
-]
+
+def get_test_images() -> list[Path]:
+    """Discover all images in fixtures directory."""
+    if not FIXTURES_DIR.exists():
+        return []
+    return sorted(
+        p for p in FIXTURES_DIR.iterdir()
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+    )
 
 
 def has_real_fixture() -> bool:
     """Check if real test fixtures are available."""
-    return (FIXTURES_DIR / "remy-lamb.jpg").exists()
-
-
-def get_available_fixtures() -> list[Path]:
-    """Return list of available test fixtures."""
-    return [FIXTURES_DIR / name for name in TEST_IMAGES if (FIXTURES_DIR / name).exists()]
+    return len(get_test_images()) > 0
 
 
 @pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
@@ -38,15 +36,12 @@ class TestE2EWithRealImages:
     @pytest.fixture
     def real_image(self) -> Path:
         """Return path to a real test image."""
-        return FIXTURES_DIR / "remy-lamb.jpg"
+        return get_test_images()[0]
 
-    @pytest.fixture(params=TEST_IMAGES[:3])
+    @pytest.fixture(params=get_test_images(), ids=lambda p: p.stem)
     def varied_image(self, request: pytest.FixtureRequest) -> Path:
         """Return different test images for variety."""
-        path = FIXTURES_DIR / request.param
-        if not path.exists():
-            pytest.skip(f"Fixture {request.param} not available")
-        return path
+        return request.param
 
     def test_e2e_basic_conversion(self, real_image: Path, tmp_path: Path) -> None:
         """Full pipeline converts real image to valid SVG."""
@@ -169,16 +164,9 @@ class TestE2EBatchProcessing:
         input_dir = tmp_path / "input"
         input_dir.mkdir()
 
-        # Copy fixtures for variety in visual output
-        for name in [
-            "remy-lamb.jpg",
-            "sample_photo.png",
-            "emma-paper.jpeg",
-            "liza-yawn.jpg",
-        ]:
-            src = FIXTURES_DIR / name
-            if src.exists():
-                shutil.copy(src, input_dir / name)
+        # Copy all fixtures for variety in visual output
+        for src in get_test_images():
+            shutil.copy(src, input_dir / src.name)
 
         return input_dir
 
