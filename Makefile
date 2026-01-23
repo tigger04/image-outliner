@@ -1,19 +1,19 @@
-.PHONY: install dev test test-output lint build clean release help
+.PHONY: install dev test lint build clean release help
 
 VENV := .venv
 PYTHON := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
+TEST_OUTPUT := ./test-output
 
 help:
 	@echo "Available targets:"
-	@echo "  install      - Create venv and install package"
-	@echo "  dev          - Install with dev dependencies"
-	@echo "  test         - Run pytest"
-	@echo "  test-output  - Run tests, keep outputs in ./test-output/"
-	@echo "  lint         - Run ruff check and format"
-	@echo "  build        - Build wheel"
-	@echo "  release      - Create a new release (VERSION=x.y.z)"
-	@echo "  clean        - Remove build artifacts"
+	@echo "  install  - Create venv and install package"
+	@echo "  dev      - Install with dev dependencies"
+	@echo "  test     - Run pytest and display sample outputs"
+	@echo "  lint     - Run ruff check and format"
+	@echo "  build    - Build wheel"
+	@echo "  release  - Create a new release (VERSION=x.y.z)"
+	@echo "  clean    - Remove build artifacts"
 
 $(VENV):
 	python3 -m venv $(VENV)
@@ -26,14 +26,21 @@ dev: $(VENV)
 	$(PIP) install -e ".[dev]"
 
 test: dev
-	$(VENV)/bin/pytest tests/ -v
-
-test-output: dev
-	@mkdir -p test-output
-	$(VENV)/bin/pytest tests/ -v --basetemp=./test-output
+	@mkdir -p $(TEST_OUTPUT)
+	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
-	@echo "Test outputs saved to ./test-output/"
-	@echo "Inspect generated SVG/PDF files there."
+	@echo "Sample outputs:"
+	@if command -v timg >/dev/null 2>&1; then \
+		SVG_FILES=$$(find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6); \
+		if [ -n "$$SVG_FILES" ]; then \
+			timg --grid=3 -g80x24 $$SVG_FILES 2>/dev/null || timg $$SVG_FILES 2>/dev/null || echo "timg display failed - view files in $(TEST_OUTPUT)/"; \
+		else \
+			echo "No SVG files generated in $(TEST_OUTPUT)/"; \
+		fi; \
+	else \
+		echo "Install timg for visual output: brew install timg"; \
+		echo "Outputs saved to $(TEST_OUTPUT)/"; \
+	fi
 
 lint: dev
 	$(VENV)/bin/ruff check outline/ tests/
@@ -48,7 +55,7 @@ build: clean $(VENV)
 	$(PYTHON) -m build
 
 clean:
-	rm -rf $(VENV) build/ dist/ *.egg-info .pytest_cache .ruff_cache
+	rm -rf $(VENV) build/ dist/ *.egg-info .pytest_cache .ruff_cache $(TEST_OUTPUT)
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null; exit 0
 
 release:

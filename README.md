@@ -59,6 +59,14 @@ The Makefile creates a virtual environment and installs Python dependencies ther
 | OpenCV | Edge detection | venv (automatic) |
 | Pillow | Image I/O | venv (automatic) |
 
+### Development Dependencies
+
+| Tool | Purpose | Install |
+|------|---------|---------|
+| timg | Visual test output verification | `brew install timg` |
+
+timg displays generated SVG outputs in the terminal after tests run, providing visual verification that the pipeline is producing correct results.
+
 ## Usage
 
 ### Basic
