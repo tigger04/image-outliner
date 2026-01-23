@@ -37,12 +37,13 @@ def write_pbm(edges: np.ndarray, path: Path) -> None:
         f.write(packed.tobytes())
 
 
-def vectorise(edges: np.ndarray, turdsize: int = 2) -> str:
+def vectorise(edges: np.ndarray, turdsize: int = 2, simplify: float = 0) -> str:
     """Convert binary bitmap to SVG using potrace.
 
     Args:
         edges: Binary numpy array with edges (0 or 255)
         turdsize: Suppress speckles of up to this size (default 2)
+        simplify: Path optimisation tolerance (default 0 = no simplification)
 
     Returns:
         SVG content as string
@@ -73,6 +74,10 @@ def vectorise(edges: np.ndarray, turdsize: int = 2) -> str:
             "-o",
             "-",  # Output to stdout
         ]
+
+        # Add path optimisation if requested
+        if simplify > 0:
+            cmd.extend(["-O", str(simplify)])
 
         result = subprocess.run(
             cmd,

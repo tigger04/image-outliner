@@ -10,6 +10,7 @@ from PIL import Image
 
 from outline.pipeline import process
 from outline.postprocess import convert_to_strokes
+from outline.presets import get_config
 
 
 @pytest.fixture
@@ -53,6 +54,18 @@ class TestConvertToStrokes:
 
         assert 'stroke="black"' in result
         assert 'stroke-width="2.0"' in result
+        assert 'fill="none"' in result
+
+    def test_convert_to_strokes_invert(self) -> None:
+        """Invert option produces white strokes."""
+        svg_input = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+<path d="M10 10 L90 90" fill="black"/>
+</svg>"""
+
+        result = convert_to_strokes(svg_input, stroke_width=1.0, invert=True)
+
+        assert 'stroke="white"' in result
         assert 'fill="none"' in result
 
     def test_convert_to_strokes_preserves_path_data(self) -> None:
@@ -132,3 +145,62 @@ class TestPipeline:
         assert output_path.exists()
         content = output_path.read_text()
         assert "<svg" in content
+
+    def test_pipeline_with_preset(self, sample_image: Path, output_path: Path) -> None:
+        """Pipeline uses preset configuration."""
+        config = get_config("photo")
+        process(sample_image, output_path, config=config)
+
+        assert output_path.exists()
+        content = output_path.read_text()
+        assert "<svg" in content
+
+    def test_pipeline_with_custom_config(self, sample_image: Path, output_path: Path) -> None:
+        """Pipeline uses custom configuration with overrides."""
+        config = get_config("medium", blur=7, despeckle=20)
+        process(sample_image, output_path, config=config)
+
+        assert output_path.exists()
+
+    def test_pipeline_invert_option(self, sample_image: Path, output_path: Path) -> None:
+        """Pipeline produces inverted output."""
+        process(sample_image, output_path, invert=True)
+
+        content = output_path.read_text()
+        assert 'stroke="white"' in content
+
+    def test_pipeline_stroke_width_option(self, sample_image: Path, output_path: Path) -> None:
+        """Pipeline applies stroke width."""
+        process(sample_image, output_path, stroke_width=3.5)
+
+        content = output_path.read_text()
+        assert 'stroke-width="3.5"' in content
+
+
+@pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
+class TestPipelinePresets:
+    """Tests for different preset behaviours."""
+
+    @pytest.fixture
+    def real_photo(self) -> Path:
+        """Return path to a real test photo if available."""
+        fixture_path = Path(__file__).parent / "fixtures" / "remy-lamb.jpg"
+        if fixture_path.exists():
+            return fixture_path
+        pytest.skip("Test fixture remy-lamb.jpg not found")
+
+    def test_different_presets_produce_different_output(
+        self, real_photo: Path, tmp_path: Path
+    ) -> None:
+        """Different presets produce measurably different SVG output."""
+        outputs = {}
+        for preset_name in ["photo", "artwork", "high"]:
+            output = tmp_path / f"{preset_name}.svg"
+            config = get_config(preset_name)
+            process(real_photo, output, config=config)
+            outputs[preset_name] = output.read_text()
+
+        # Photo and artwork should differ (different blur, thresholds)
+        assert outputs["photo"] != outputs["artwork"]
+        # High and photo should differ (different simplification)
+        assert outputs["high"] != outputs["photo"]
