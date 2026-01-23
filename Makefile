@@ -29,10 +29,10 @@ test: dev
 	@mkdir -p $(TEST_OUTPUT)
 	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
-	@echo "Opening sample outputs in Preview for visual verification..."
+	@echo "Opening sample outputs in browser for visual verification..."
 	@for svg in $$(find $(TEST_OUTPUT) -path "*varied_images*/*.svg" -type f 2>/dev/null); do \
 		echo "  $$svg"; \
-		open -a Preview "$$svg"; \
+		open "$$svg"; \
 	done
 	@echo "Done."
 
