@@ -31,8 +31,10 @@ test: dev
 	@echo ""
 	@echo "Opening sample outputs in Preview for visual verification..."
 	@for svg in $$(find $(TEST_OUTPUT) -path "*varied_images*/*.svg" -type f 2>/dev/null); do \
+		echo "  $$svg"; \
 		open -a Preview "$$svg"; \
 	done
+	@echo "Done."
 
 lint: dev
 	$(VENV)/bin/ruff check outline/ tests/
