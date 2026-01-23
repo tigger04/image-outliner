@@ -99,8 +99,19 @@ def process(
 
     with timed("preprocess", verbose):
         if verbose:
-            click.echo("  Preprocessing (greyscale, blur)...")
-        grey = preprocess(input_path, blur_radius=config.blur)
+            extras = []
+            if config.enhance_contrast:
+                extras.append("CLAHE")
+            if config.denoise:
+                extras.append("denoise")
+            extra_str = f", {', '.join(extras)}" if extras else ""
+            click.echo(f"  Preprocessing (greyscale, blur{extra_str})...")
+        grey = preprocess(
+            input_path,
+            blur_radius=config.blur,
+            enhance_contrast=config.enhance_contrast,
+            denoise=config.denoise,
+        )
 
     if keep_intermediates and debug_dir:
         cv2.imwrite(str(debug_dir / f"{output_path.stem}_1_grey.png"), grey)

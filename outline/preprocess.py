@@ -8,12 +8,19 @@ import numpy as np
 from PIL import Image
 
 
-def preprocess(image_path: Path, blur_radius: int = 3) -> np.ndarray:
-    """Load image, convert to greyscale, apply Gaussian blur.
+def preprocess(
+    image_path: Path,
+    blur_radius: int = 3,
+    enhance_contrast: bool = False,
+    denoise: bool = False,
+) -> np.ndarray:
+    """Load image, convert to greyscale, apply preprocessing.
 
     Args:
         image_path: Path to input image file
         blur_radius: Gaussian blur kernel size (must be odd, default 3)
+        enhance_contrast: Apply CLAHE for local contrast enhancement (default False)
+        denoise: Apply bilateral filter to reduce texture noise (default False)
 
     Returns:
         Greyscale numpy array (uint8, single channel)
@@ -27,6 +34,17 @@ def preprocess(image_path: Path, blur_radius: int = 3) -> np.ndarray:
 
     img = Image.open(image_path).convert("L")
     arr = np.array(img, dtype=np.uint8)
+
+    # Apply CLAHE for local contrast enhancement
+    # Helps with low-contrast regions that would otherwise produce no edges
+    if enhance_contrast:
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        arr = clahe.apply(arr)
+
+    # Apply bilateral filter to reduce texture noise while preserving edges
+    # Helps with busy patterns (fabric, grass, etc.) that create too many edges
+    if denoise:
+        arr = cv2.bilateralFilter(arr, d=9, sigmaColor=75, sigmaSpace=75)
 
     # Ensure blur_radius is odd (required by GaussianBlur)
     if blur_radius % 2 == 0:

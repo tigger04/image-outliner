@@ -14,6 +14,8 @@ class Preset:
     despeckle: int
     close_gaps: int
     simplify: float
+    enhance_contrast: bool = False
+    denoise: bool = False
 
 
 PRESETS: dict[str, Preset] = {
@@ -24,6 +26,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=8,
         close_gaps=2,
         simplify=1.0,
+        enhance_contrast=True,
+        denoise=True,
     ),
     "artwork": Preset(
         canny_low=80,
@@ -32,6 +36,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=2,
         close_gaps=0,
         simplify=0,
+        enhance_contrast=False,
+        denoise=False,
     ),
     "sketch": Preset(
         canny_low=50,
@@ -40,6 +46,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=2,
         close_gaps=1,
         simplify=0.5,
+        enhance_contrast=True,
+        denoise=False,
     ),
     "low": Preset(
         canny_low=100,
@@ -48,6 +56,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=10,
         close_gaps=3,
         simplify=2.0,
+        enhance_contrast=False,
+        denoise=True,
     ),
     "medium": Preset(
         canny_low=50,
@@ -56,6 +66,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=4,
         close_gaps=0,
         simplify=0,
+        enhance_contrast=False,
+        denoise=False,
     ),
     "high": Preset(
         canny_low=30,
@@ -64,6 +76,8 @@ PRESETS: dict[str, Preset] = {
         despeckle=2,
         close_gaps=0,
         simplify=0,
+        enhance_contrast=True,
+        denoise=False,
     ),
 }
 
@@ -79,6 +93,8 @@ def get_config(
     despeckle: int | None = None,
     close_gaps: int | None = None,
     simplify: float | None = None,
+    enhance_contrast: bool | None = None,
+    denoise: bool | None = None,
 ) -> Preset:
     """Load preset and apply any CLI overrides.
 
@@ -90,6 +106,8 @@ def get_config(
         despeckle: Override despeckle threshold
         close_gaps: Override morphological closing size
         simplify: Override path simplification tolerance
+        enhance_contrast: Override CLAHE contrast enhancement
+        denoise: Override bilateral filter denoising
 
     Returns:
         Preset with any overrides applied
@@ -109,6 +127,10 @@ def get_config(
         overrides["close_gaps"] = close_gaps
     if simplify is not None:
         overrides["simplify"] = simplify
+    if enhance_contrast is not None:
+        overrides["enhance_contrast"] = enhance_contrast
+    if denoise is not None:
+        overrides["denoise"] = denoise
 
     if overrides:
         return replace(base, **overrides)

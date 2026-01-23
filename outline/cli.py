@@ -162,6 +162,16 @@ def process_directory(
     help="Invert output (white lines on transparent)",
 )
 @click.option(
+    "--enhance-contrast/--no-enhance-contrast",
+    default=None,
+    help="Apply CLAHE for local contrast enhancement",
+)
+@click.option(
+    "--denoise/--no-denoise",
+    default=None,
+    help="Apply bilateral filter to reduce texture noise",
+)
+@click.option(
     "-q",
     "--quiet",
     is_flag=True,
@@ -191,6 +201,8 @@ def main(
     stroke_width: float,
     simplify: float | None,
     invert: bool,
+    enhance_contrast: bool | None,
+    denoise: bool | None,
     quiet: bool,
     keep_intermediates: bool,
     verbose: bool,
@@ -208,6 +220,8 @@ def main(
         despeckle=despeckle,
         close_gaps=close_gaps,
         simplify=simplify,
+        enhance_contrast=enhance_contrast,
+        denoise=denoise,
     )
 
     if verbose and not quiet:
@@ -215,6 +229,7 @@ def main(
         click.echo(f"  canny_low={config.canny_low}, canny_high={config.canny_high}")
         click.echo(f"  blur={config.blur}, despeckle={config.despeckle}")
         click.echo(f"  close_gaps={config.close_gaps}, simplify={config.simplify}")
+        click.echo(f"  enhance_contrast={config.enhance_contrast}, denoise={config.denoise}")
 
     # Directory mode
     if input_path.is_dir():
