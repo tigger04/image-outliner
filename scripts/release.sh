@@ -31,11 +31,27 @@ increment_version() {
 update_version_files() {
     local new_version="$1"
 
-    # Update pyproject.toml
-    sed -i '' "s/^version = \".*\"/version = \"${new_version}\"/" "$PYPROJECT"
+    # Use Python for reliable cross-platform file updates
+    python3 << PYTHON
+import re
+from pathlib import Path
 
-    # Update outline/__init__.py
-    sed -i '' "s/__version__ = \".*\"/__version__ = \"${new_version}\"/" "$INIT_PY"
+version = "${new_version}"
+
+# Update pyproject.toml
+pyproject = Path("${PYPROJECT}")
+content = pyproject.read_text()
+content = re.sub(r'^version = ".*"', f'version = "{version}"', content, flags=re.MULTILINE)
+pyproject.write_text(content)
+
+# Update outline/__init__.py
+init_py = Path("${INIT_PY}")
+content = init_py.read_text()
+content = re.sub(r'__version__ = ".*"', f'__version__ = "{version}"', content)
+init_py.write_text(content)
+
+print(f"Updated version to {version}")
+PYTHON
 }
 
 main() {
