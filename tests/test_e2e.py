@@ -11,10 +11,23 @@ from outline.cli import main
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
+# Test images for variety in visual output
+TEST_IMAGES = [
+    "remy-lamb.jpg",
+    "emma-paper.jpeg",
+    "liza-yawn.jpg",
+    "sample_photo.png",
+]
+
 
 def has_real_fixture() -> bool:
     """Check if real test fixtures are available."""
     return (FIXTURES_DIR / "remy-lamb.jpg").exists()
+
+
+def get_available_fixtures() -> list[Path]:
+    """Return list of available test fixtures."""
+    return [FIXTURES_DIR / name for name in TEST_IMAGES if (FIXTURES_DIR / name).exists()]
 
 
 @pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
@@ -26,6 +39,14 @@ class TestE2EWithRealImages:
     def real_image(self) -> Path:
         """Return path to a real test image."""
         return FIXTURES_DIR / "remy-lamb.jpg"
+
+    @pytest.fixture(params=TEST_IMAGES[:3])
+    def varied_image(self, request: pytest.FixtureRequest) -> Path:
+        """Return different test images for variety."""
+        path = FIXTURES_DIR / request.param
+        if not path.exists():
+            pytest.skip(f"Fixture {request.param} not available")
+        return path
 
     def test_e2e_basic_conversion(self, real_image: Path, tmp_path: Path) -> None:
         """Full pipeline converts real image to valid SVG."""
@@ -41,6 +62,17 @@ class TestE2EWithRealImages:
         assert "<svg" in content
         assert "</svg>" in content
         assert "<path" in content.lower()
+
+    def test_e2e_varied_images(self, varied_image: Path, tmp_path: Path) -> None:
+        """Test conversion with variety of images for visual verification."""
+        output = tmp_path / f"{varied_image.stem}.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(varied_image), "-o", str(output)])
+
+        assert result.exit_code == 0, f"CLI failed on {varied_image.name}: {result.output}"
+        assert output.exists()
+        assert "<svg" in output.read_text()
 
     def test_e2e_verbose_shows_timing(self, real_image: Path, tmp_path: Path) -> None:
         """Verbose mode shows timing for each stage."""
@@ -137,8 +169,13 @@ class TestE2EBatchProcessing:
         input_dir = tmp_path / "input"
         input_dir.mkdir()
 
-        # Copy a couple of fixtures
-        for name in ["remy-lamb.jpg", "sample_photo.png"]:
+        # Copy fixtures for variety in visual output
+        for name in [
+            "remy-lamb.jpg",
+            "sample_photo.png",
+            "emma-paper.jpeg",
+            "liza-yawn.jpg",
+        ]:
             src = FIXTURES_DIR / name
             if src.exists():
                 shutil.copy(src, input_dir / name)

@@ -32,7 +32,7 @@ test: dev
 	@echo "Sample outputs:"
 	@if command -v timg >/dev/null 2>&1 && command -v magick >/dev/null 2>&1; then \
 		if [ -n "$$KITTY_WINDOW_ID" ] || [ "$$TERM_PROGRAM" = "WezTerm" ] || [ "$$TERM_PROGRAM" = "iTerm.app" ]; then \
-			for svg in $$(find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6); do \
+			for svg in $$(find $(TEST_OUTPUT) -path "*varied_images*/*.svg" -type f 2>/dev/null); do \
 				echo "$$svg:"; \
 				if ! magick "$$svg" png:- 2>/dev/null | timg - 2>/dev/null; then \
 					echo "(display failed)"; \
@@ -40,7 +40,7 @@ test: dev
 			done; \
 		else \
 			echo "Visual output requires Kitty/WezTerm/iTerm2. Outputs saved to $(TEST_OUTPUT)/"; \
-			find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6; \
+			find $(TEST_OUTPUT) -path "*varied_images*/*.svg" -type f 2>/dev/null; \
 		fi; \
 	else \
 		echo "Install timg and imagemagick for visual output: brew install timg imagemagick"; \
