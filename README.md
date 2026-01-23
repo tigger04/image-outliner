@@ -63,9 +63,10 @@ The Makefile creates a virtual environment and installs Python dependencies ther
 
 | Tool | Purpose | Install |
 |------|---------|---------|
-| timg | Visual test output verification | `brew install timg` |
+| timg | Terminal image viewer | `brew install timg` |
+| ImageMagick | SVG to PNG conversion | `brew install imagemagick` |
 
-timg displays generated SVG outputs in the terminal after tests run, providing visual verification that the pipeline is producing correct results.
+After tests run, sample outputs are converted to PNG and displayed in the terminal for visual verification.
 
 ## Usage
 

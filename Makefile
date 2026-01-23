@@ -30,15 +30,20 @@ test: dev
 	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
 	@echo "Sample outputs:"
-	@if command -v timg >/dev/null 2>&1; then \
-		SVG_FILES=$$(find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6); \
-		if [ -n "$$SVG_FILES" ]; then \
-			timg --grid=3 -g80x24 $$SVG_FILES 2>/dev/null || timg $$SVG_FILES 2>/dev/null || echo "timg display failed - view files in $(TEST_OUTPUT)/"; \
+	@if command -v timg >/dev/null 2>&1 && command -v magick >/dev/null 2>&1; then \
+		if [ -n "$$KITTY_WINDOW_ID" ] || [ "$$TERM_PROGRAM" = "WezTerm" ] || [ "$$TERM_PROGRAM" = "iTerm.app" ]; then \
+			for svg in $$(find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6); do \
+				echo "$$svg:"; \
+				if ! magick "$$svg" png:- 2>/dev/null | timg - 2>/dev/null; then \
+					echo "(display failed)"; \
+				fi; \
+			done; \
 		else \
-			echo "No SVG files generated in $(TEST_OUTPUT)/"; \
+			echo "Visual output requires Kitty/WezTerm/iTerm2. Outputs saved to $(TEST_OUTPUT)/"; \
+			find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -6; \
 		fi; \
 	else \
-		echo "Install timg for visual output: brew install timg"; \
+		echo "Install timg and imagemagick for visual output: brew install timg imagemagick"; \
 		echo "Outputs saved to $(TEST_OUTPUT)/"; \
 	fi
 
