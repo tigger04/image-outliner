@@ -36,6 +36,7 @@ ENV/
 .pytest_cache/
 .coverage
 htmlcov/
+test-output/
 
 # Linting
 .ruff_cache/

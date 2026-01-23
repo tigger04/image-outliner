@@ -100,17 +100,17 @@ class TestVectorise:
 
 
 class TestVectoriseWithoutPotrace:
-    """Test error handling when potrace is not available."""
+    """Test error handling when no vectoriser is available."""
 
-    def test_vectorise_raises_when_potrace_missing(
+    def test_vectorise_raises_when_no_vectoriser(
         self, simple_edge_image: np.ndarray, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Clear error when potrace is not installed."""
-        # Mock shutil.which to return None
+        """Clear error when neither potrace nor vtracer is installed."""
+        # Mock shutil.which to return None for all tools
         monkeypatch.setattr(shutil, "which", lambda x: None)
 
         with pytest.raises(RuntimeError) as exc_info:
             vectorise(simple_edge_image)
 
-        assert "potrace not found" in str(exc_info.value)
+        assert "No vectoriser found" in str(exc_info.value)
         assert "brew install potrace" in str(exc_info.value)

@@ -1,0 +1,234 @@
+# ABOUTME: End-to-end tests for the full image-outliner pipeline
+# ABOUTME: Tests real images through CLI and validates outputs
+
+import shutil
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from outline.cli import main
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+
+def has_real_fixture() -> bool:
+    """Check if real test fixtures are available."""
+    return (FIXTURES_DIR / "remy-lamb.jpg").exists()
+
+
+@pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
+@pytest.mark.skipif(not has_real_fixture(), reason="test fixtures not available")
+class TestE2EWithRealImages:
+    """End-to-end tests using real test images."""
+
+    @pytest.fixture
+    def real_image(self) -> Path:
+        """Return path to a real test image."""
+        return FIXTURES_DIR / "remy-lamb.jpg"
+
+    def test_e2e_basic_conversion(self, real_image: Path, tmp_path: Path) -> None:
+        """Full pipeline converts real image to valid SVG."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output)])
+
+        assert result.exit_code == 0, f"CLI failed: {result.output}"
+        assert output.exists()
+
+        content = output.read_text()
+        assert "<svg" in content
+        assert "</svg>" in content
+        assert "<path" in content.lower()
+
+    def test_e2e_verbose_shows_timing(self, real_image: Path, tmp_path: Path) -> None:
+        """Verbose mode shows timing for each stage."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--verbose"])
+
+        assert result.exit_code == 0
+        assert "preprocess:" in result.output
+        assert "edge_detect:" in result.output
+        assert "cleanup:" in result.output
+        assert "vectorise:" in result.output
+
+    def test_e2e_keep_intermediates(self, real_image: Path, tmp_path: Path) -> None:
+        """Debug mode saves intermediate files."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--keep-intermediates"])
+
+        assert result.exit_code == 0
+
+        debug_dir = tmp_path / ".outline-debug"
+        assert debug_dir.exists()
+
+        # Should have greyscale, edges, and cleaned intermediates
+        intermediates = list(debug_dir.glob("*.png"))
+        assert len(intermediates) >= 3
+
+    def test_e2e_photo_preset(self, real_image: Path, tmp_path: Path) -> None:
+        """Photo preset produces cleaner output for photographs."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--preset", "photo"])
+
+        assert result.exit_code == 0
+        assert output.exists()
+
+    def test_e2e_pdf_output(self, real_image: Path, tmp_path: Path) -> None:
+        """PDF output produces valid PDF file."""
+        output = tmp_path / "output.pdf"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--format", "pdf"])
+
+        assert result.exit_code == 0
+        content = output.read_bytes()
+        assert content.startswith(b"%PDF")
+
+    def test_e2e_eps_output(self, real_image: Path, tmp_path: Path) -> None:
+        """EPS output produces valid PostScript file."""
+        output = tmp_path / "output.eps"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--format", "eps"])
+
+        assert result.exit_code == 0
+        content = output.read_bytes()
+        assert b"%!PS" in content or b"PS-Adobe" in content
+
+    def test_e2e_invert_produces_white_strokes(self, real_image: Path, tmp_path: Path) -> None:
+        """Invert option produces white strokes."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--invert"])
+
+        assert result.exit_code == 0
+        content = output.read_text()
+        assert 'stroke="white"' in content
+
+    def test_e2e_stroke_width(self, real_image: Path, tmp_path: Path) -> None:
+        """Stroke width option is applied."""
+        output = tmp_path / "output.svg"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--stroke-width", "2.5"])
+
+        assert result.exit_code == 0
+        content = output.read_text()
+        assert 'stroke-width="2.5"' in content
+
+
+@pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
+@pytest.mark.skipif(not has_real_fixture(), reason="test fixtures not available")
+class TestE2EBatchProcessing:
+    """End-to-end tests for batch directory processing."""
+
+    @pytest.fixture
+    def image_dir(self, tmp_path: Path) -> Path:
+        """Create directory with copies of test fixtures."""
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+
+        # Copy a couple of fixtures
+        for name in ["remy-lamb.jpg", "sample_photo.png"]:
+            src = FIXTURES_DIR / name
+            if src.exists():
+                shutil.copy(src, input_dir / name)
+
+        return input_dir
+
+    def test_e2e_batch_processes_directory(self, image_dir: Path, tmp_path: Path) -> None:
+        """Batch mode processes entire directory."""
+        output_dir = tmp_path / "output"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir)])
+
+        assert result.exit_code == 0
+        assert "Completed:" in result.output
+
+        # Should have output files
+        outputs = list(output_dir.glob("*.svg"))
+        assert len(outputs) >= 1
+
+    def test_e2e_batch_quiet_mode(self, image_dir: Path, tmp_path: Path) -> None:
+        """Quiet mode produces no output on success."""
+        output_dir = tmp_path / "output"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir), "--quiet"])
+
+        assert result.exit_code == 0
+        assert result.output == ""
+
+    def test_e2e_batch_pdf_format(self, image_dir: Path, tmp_path: Path) -> None:
+        """Batch mode works with PDF format."""
+        output_dir = tmp_path / "output"
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir), "--format", "pdf"])
+
+        assert result.exit_code == 0
+
+        outputs = list(output_dir.glob("*.pdf"))
+        assert len(outputs) >= 1
+
+
+@pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
+class TestE2EPresetComparison:
+    """Tests comparing output from different presets."""
+
+    @pytest.fixture
+    def sample_image(self, tmp_path: Path) -> Path:
+        """Create a synthetic image for preset comparison."""
+        import numpy as np
+        from PIL import Image
+
+        # Create image with varying detail levels
+        size = 200
+        arr = np.zeros((size, size), dtype=np.uint8)
+
+        # Large shape
+        arr[30:170, 30:170] = 200
+
+        # Medium details
+        for i in range(5):
+            y = 50 + i * 25
+            arr[y : y + 10, 50:150] = 255
+
+        # Fine details (small dots)
+        for y in range(40, 160, 10):
+            for x in range(40, 160, 10):
+                arr[y : y + 2, x : x + 2] = 255
+
+        img = Image.fromarray(arr, mode="L")
+        path = tmp_path / "sample.png"
+        img.save(path)
+        return path
+
+    def test_presets_produce_different_results(self, sample_image: Path, tmp_path: Path) -> None:
+        """Different presets produce measurably different output."""
+        outputs = {}
+        runner = CliRunner()
+
+        for preset in ["low", "medium", "high"]:
+            output = tmp_path / f"{preset}.svg"
+            result = runner.invoke(main, [str(sample_image), "-o", str(output), "--preset", preset])
+            assert result.exit_code == 0
+            outputs[preset] = output.read_text()
+
+        # Low should have fewer paths (more simplification)
+        # High should have more paths (more detail)
+        low_paths = outputs["low"].count("<path")
+        high_paths = outputs["high"].count("<path")
+
+        # High detail preset should preserve more paths
+        assert high_paths >= low_paths

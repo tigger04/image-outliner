@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 
 from outline import __version__
-from outline.pipeline import process
+from outline.pipeline import find_images, get_output_path, process
 from outline.presets import PRESETS, get_config
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
@@ -18,6 +18,78 @@ def validate_image_path(path: Path) -> bool:
     return path.suffix.lower() in SUPPORTED_EXTENSIONS
 
 
+def process_directory(
+    input_dir: Path,
+    output_dir: Path,
+    config,
+    stroke_width: float,
+    invert: bool,
+    output_format: str,
+    quiet: bool,
+    verbose: bool,
+    keep_intermediates: bool,
+) -> int:
+    """Process all images in a directory.
+
+    Returns exit code: 0=all success, 1=some failed, 2=all failed.
+    """
+    images = find_images(input_dir)
+    total = len(images)
+
+    if total == 0:
+        click.echo(f"No supported images found in {input_dir}", err=True)
+        return 2
+
+    if not quiet:
+        click.echo(f"Found {total} images")
+
+    succeeded = 0
+    failed = 0
+    failures: list[tuple[Path, str]] = []
+
+    for i, image in enumerate(images, 1):
+        if not quiet:
+            click.echo(f"[{i}/{total}] {image.name}", nl=False)
+
+        output = get_output_path(image, input_dir, output_dir, output_format)
+
+        try:
+            process(
+                image,
+                output,
+                config=config,
+                stroke_width=stroke_width,
+                invert=invert,
+                output_format=output_format,
+                verbose=False,
+                keep_intermediates=keep_intermediates,
+            )
+            if not quiet:
+                click.echo(" done")
+            succeeded += 1
+        except Exception as e:
+            if not quiet:
+                click.echo(f" FAILED: {e}")
+            failed += 1
+            failures.append((image, str(e)))
+
+    if not quiet:
+        click.echo(f"\nCompleted: {succeeded}/{total}")
+        if failed:
+            click.echo(f"Failed: {failed}")
+
+    if failures and not quiet:
+        click.echo("\nFailed files:", err=True)
+        for path, error in failures:
+            click.echo(f"  {path}: {error}", err=True)
+
+    if failed == total:
+        return 2
+    elif failed > 0:
+        return 1
+    return 0
+
+
 @click.command()
 @click.argument("input_path", type=click.Path(exists=True, path_type=Path))
 @click.option(
@@ -26,7 +98,15 @@ def validate_image_path(path: Path) -> bool:
     "output_path",
     type=click.Path(path_type=Path),
     required=True,
-    help="Output file path (must end in .svg)",
+    help="Output file or directory",
+)
+@click.option(
+    "-f",
+    "--format",
+    "output_format",
+    type=click.Choice(["svg", "pdf", "eps"]),
+    default="svg",
+    help="Output format (default: svg)",
 )
 @click.option(
     "--preset",
@@ -82,6 +162,17 @@ def validate_image_path(path: Path) -> bool:
     help="Invert output (white lines on transparent)",
 )
 @click.option(
+    "-q",
+    "--quiet",
+    is_flag=True,
+    help="Suppress progress output",
+)
+@click.option(
+    "--keep-intermediates",
+    is_flag=True,
+    help="Save intermediate files for debugging",
+)
+@click.option(
     "--verbose",
     is_flag=True,
     help="Print processing details",
@@ -90,6 +181,7 @@ def validate_image_path(path: Path) -> bool:
 def main(
     input_path: Path,
     output_path: Path,
+    output_format: str,
     preset: str | None,
     canny_low: int | None,
     canny_high: int | None,
@@ -99,21 +191,15 @@ def main(
     stroke_width: float,
     simplify: float | None,
     invert: bool,
+    quiet: bool,
+    keep_intermediates: bool,
     verbose: bool,
 ) -> None:
     """Convert bitmap images to monochrome vector outlines.
 
-    INPUT_PATH is the source image file (jpg, png, webp, gif, bmp, tiff).
+    INPUT_PATH can be a single image file or a directory of images.
+    When processing a directory, output must also be a directory.
     """
-    if not validate_image_path(input_path):
-        click.echo(f"Error: Unsupported image format: {input_path.suffix}", err=True)
-        click.echo(f"Supported formats: {', '.join(sorted(SUPPORTED_EXTENSIONS))}", err=True)
-        sys.exit(1)
-
-    if output_path.suffix.lower() != ".svg":
-        click.echo("Error: Output file must have .svg extension", err=True)
-        sys.exit(1)
-
     config = get_config(
         preset,
         canny_low=canny_low,
@@ -124,11 +210,38 @@ def main(
         simplify=simplify,
     )
 
-    if verbose:
+    if verbose and not quiet:
         click.echo(f"Using preset: {preset or 'medium'}")
         click.echo(f"  canny_low={config.canny_low}, canny_high={config.canny_high}")
         click.echo(f"  blur={config.blur}, despeckle={config.despeckle}")
         click.echo(f"  close_gaps={config.close_gaps}, simplify={config.simplify}")
+
+    # Directory mode
+    if input_path.is_dir():
+        exit_code = process_directory(
+            input_path,
+            output_path,
+            config,
+            stroke_width,
+            invert,
+            output_format,
+            quiet,
+            verbose,
+            keep_intermediates,
+        )
+        sys.exit(exit_code)
+
+    # Single file mode
+    if not validate_image_path(input_path):
+        click.echo(f"Error: Unsupported image format: {input_path.suffix}", err=True)
+        click.echo(f"Supported formats: {', '.join(sorted(SUPPORTED_EXTENSIONS))}", err=True)
+        sys.exit(1)
+
+    # Determine output extension
+    expected_ext = f".{output_format}"
+    if output_path.suffix.lower() != expected_ext:
+        click.echo(f"Error: Output file must have {expected_ext} extension", err=True)
+        sys.exit(1)
 
     try:
         process(
@@ -137,7 +250,9 @@ def main(
             config=config,
             stroke_width=stroke_width,
             invert=invert,
+            output_format=output_format,
             verbose=verbose,
+            keep_intermediates=keep_intermediates,
         )
         if verbose:
             click.echo(f"Created: {output_path}")

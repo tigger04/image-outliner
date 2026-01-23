@@ -5,9 +5,8 @@ A CLI tool that converts bitmap images into clean monochrome vector outlines, pe
 ## Quickstart
 
 ```bash
-# Install via Homebrew tap
-brew tap tigger04/tap
-brew install image-outliner
+# Install via Homebrew
+brew install tigger04/tap/image-outliner
 
 # Convert a single image
 outline photo.jpg -o photo.svg
@@ -29,8 +28,7 @@ outline ./photos/ -o ./outlines/
 ### macOS (Homebrew)
 
 ```bash
-brew tap tigger04/tap
-brew install image-outliner
+brew install tigger04/tap/image-outliner
 ```
 
 This installs all dependencies (Python, Potrace, OpenCV, Pillow) automatically.
@@ -179,6 +177,25 @@ make lint
 
 # Build
 make build
+```
+
+### Test Results
+
+Test results are displayed in the terminal when running `make test`. The test suite uses pytest, which outputs:
+- Pass/fail status for each test
+- Assertion details for failures
+- Coverage summary (if configured)
+
+For verbose output with individual test names:
+
+```bash
+.venv/bin/pytest -v
+```
+
+For a specific test file:
+
+```bash
+.venv/bin/pytest tests/test_preprocess.py -v
 ```
 
 ## Troubleshooting
