@@ -3,7 +3,7 @@ name = "image-outliner"
 version = "0.4.0"
 description = "Convert bitmap images to clean monochrome vector outlines"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.12"
 authors = [{ name = "Taḋg", email = "tigger04@users.noreply.github.com" }]
 keywords = ["image", "vector", "svg", "outline", "colouring", "potrace"]
@@ -11,7 +11,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.12",
