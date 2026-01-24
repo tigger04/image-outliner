@@ -1,6 +1,7 @@
 # ABOUTME: Main processing pipeline orchestration
 # ABOUTME: Coordinates all stages from input image to output SVG
 
+import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,6 +17,23 @@ from outline.presets import Preset, get_config
 from outline.vectorise import vectorise
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
+
+
+def sanitize_filename(name: str) -> str:
+    """Sanitize a filename by replacing special characters with underscores.
+
+    Args:
+        name: Original filename (without extension)
+
+    Returns:
+        Sanitized filename safe for URLs and filesystems
+    """
+    # Replace any character that's not alphanumeric, dash, or underscore
+    sanitized = re.sub(r"[^a-zA-Z0-9_-]", "_", name)
+    # Collapse multiple underscores
+    sanitized = re.sub(r"_+", "_", sanitized)
+    # Strip leading/trailing underscores
+    return sanitized.strip("_")
 
 
 @contextmanager
@@ -56,10 +74,14 @@ def get_output_path(
         output_format: Output format (svg, pdf, eps)
 
     Returns:
-        Output file path with correct extension
+        Output file path with correct extension and sanitized filename
     """
     relative = input_file.relative_to(input_dir)
-    output_file = output_dir / relative.with_suffix(f".{output_format}")
+    # Sanitize the filename stem
+    sanitized_stem = sanitize_filename(relative.stem)
+    # Reconstruct path with sanitized name
+    sanitized_relative = relative.parent / f"{sanitized_stem}.{output_format}"
+    output_file = output_dir / sanitized_relative
     output_file.parent.mkdir(parents=True, exist_ok=True)
     return output_file
 

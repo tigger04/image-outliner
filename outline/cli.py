@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 
 from outline import __version__
-from outline.pipeline import find_images, get_output_path, process
+from outline.pipeline import find_images, get_output_path, process, sanitize_filename
 from outline.presets import PRESETS, get_config
 from outline.report import create_output_dir, generate_report, open_in_browser
 
@@ -52,7 +52,8 @@ def process_all_presets(
 
     for preset_name in preset_names:
         config = get_config(preset_name)
-        output_file = output_dir / f"{input_path.stem}-{preset_name}.{output_format}"
+        sanitized_stem = sanitize_filename(input_path.stem)
+        output_file = output_dir / f"{sanitized_stem}-{preset_name}.{output_format}"
 
         if verbose and not quiet:
             click.echo(f"  {preset_name}...", nl=False)

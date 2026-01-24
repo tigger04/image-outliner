@@ -10,7 +10,7 @@ from click.testing import CliRunner
 from PIL import Image
 
 from outline.cli import main
-from outline.pipeline import find_images, get_output_path
+from outline.pipeline import find_images, get_output_path, sanitize_filename
 
 
 def create_test_image(path: Path, size: int = 50) -> None:
@@ -24,6 +24,39 @@ def create_test_image(path: Path, size: int = 50) -> None:
                 arr[y, x] = 255
     img = Image.fromarray(arr, mode="L")
     img.save(path)
+
+
+class TestSanitizeFilename:
+    """Tests for sanitize_filename() utility."""
+
+    def test_sanitize_preserves_simple_names(self) -> None:
+        """Simple alphanumeric names pass through unchanged."""
+        assert sanitize_filename("simple_name") == "simple_name"
+        assert sanitize_filename("test-file") == "test-file"
+        assert sanitize_filename("Image123") == "Image123"
+
+    def test_sanitize_replaces_parentheses(self) -> None:
+        """Parentheses are replaced with underscores."""
+        assert sanitize_filename("Kip_(Wikimedia)") == "Kip_Wikimedia"
+
+    def test_sanitize_replaces_apostrophes(self) -> None:
+        """Apostrophes are replaced with underscores."""
+        assert sanitize_filename("His_Master's_Voice") == "His_Master_s_Voice"
+
+    def test_sanitize_replaces_spaces(self) -> None:
+        """Spaces are replaced with underscores."""
+        assert sanitize_filename("my file name") == "my_file_name"
+
+    def test_sanitize_collapses_multiple_underscores(self) -> None:
+        """Multiple consecutive underscores are collapsed."""
+        assert sanitize_filename("a__b___c") == "a_b_c"
+        assert sanitize_filename("test (1)") == "test_1"
+
+    def test_sanitize_strips_leading_trailing_underscores(self) -> None:
+        """Leading and trailing underscores are stripped."""
+        assert sanitize_filename("_leading") == "leading"
+        assert sanitize_filename("trailing_") == "trailing"
+        assert sanitize_filename("(wrapped)") == "wrapped"
 
 
 class TestFindImages:
