@@ -36,22 +36,77 @@ brew install tigger04/tap/image-outliner
 
 This installs all dependencies (Python, Potrace, OpenCV, Pillow) automatically.
 
-### From source (other platforms)
+### Linux
+
+#### Ubuntu/Debian
 
 ```bash
-git clone https://github.com/tigoss/image-outliner.git
+# Install system dependencies
+sudo apt update
+sudo apt install potrace python3 python3-pip python3-venv git
+
+# Clone and build
+git clone https://github.com/tigger04/image-outliner.git
 cd image-outliner
-
-# Install potrace via system package manager
-# Ubuntu/Debian: sudo apt install potrace
-# Fedora: sudo dnf install potrace
-# Arch: sudo pacman -S potrace
-
-# Set up Python environment (never install globally)
 make install
 ```
 
-The Makefile creates a virtual environment and installs Python dependencies there.
+#### Fedora
+
+```bash
+# Install system dependencies
+sudo dnf install potrace python3 python3-pip git
+
+# Clone and build
+git clone https://github.com/tigger04/image-outliner.git
+cd image-outliner
+make install
+```
+
+#### Arch Linux
+
+```bash
+# Install system dependencies
+sudo pacman -S potrace python python-pip git
+
+# Clone and build
+git clone https://github.com/tigger04/image-outliner.git
+cd image-outliner
+make install
+```
+
+### Windows (WSL)
+
+> **Note**: Windows support via WSL is untested. If you get it working, please let us know by opening an issue!
+
+Install [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/install) with Ubuntu, then follow the Ubuntu instructions above.
+
+```powershell
+# In PowerShell (as Administrator)
+wsl --install -d Ubuntu
+```
+
+After WSL is set up, open Ubuntu and follow the Linux (Ubuntu/Debian) instructions.
+
+### From Source (General)
+
+For any platform with Python 3.12+ and Potrace available:
+
+```bash
+# Clone the repository
+git clone https://github.com/tigger04/image-outliner.git
+cd image-outliner
+
+# Install potrace via your system package manager (see above)
+
+# Build and install (creates virtual environment automatically)
+make install
+
+# Verify installation
+.venv/bin/outline --help
+```
+
+The Makefile creates a virtual environment and installs Python dependencies there. The `outline` command is available at `.venv/bin/outline`.
 
 ### Dependencies
 
@@ -275,8 +330,35 @@ outline image.jpg -o output.svg --stroke-width 2.0
 
 ## Licence
 
-MIT
+MIT. See [LICENSE](LICENSE) for details.
 
 ## Contributing
 
-Issues and pull requests welcome. See [Implementation Plan](docs/implementation_plan.md) for current development status.
+Contributions are welcome! Here's how you can help:
+
+- **Bug reports**: Open an issue with steps to reproduce
+- **Feature requests**: Open an issue describing the use case
+- **Pull requests**: Fork, create a branch, submit a PR
+- **Documentation**: Improvements to README or docs are always appreciated
+- **Testing**: Try it on different platforms and report back (especially Windows/WSL!)
+
+See [Implementation Plan](docs/implementation_plan.md) for current development status and future roadmap.
+
+### Development Setup
+
+```bash
+# Fork and clone your fork
+git clone https://github.com/YOUR_USERNAME/image-outliner.git
+cd image-outliner
+
+# Set up development environment
+make dev
+
+# Run tests
+make test
+
+# Run linter
+make lint
+```
+
+All pull requests should include tests and pass the existing test suite.
