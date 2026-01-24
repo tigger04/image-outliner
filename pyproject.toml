@@ -1,6 +1,6 @@
 [project]
 name = "image-outliner"
-version = "0.5.0"
+version = "0.6.0"
 description = "Convert bitmap images to clean monochrome vector outlines"
 readme = "README.md"
 license = "MIT"
