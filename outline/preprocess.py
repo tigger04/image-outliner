@@ -7,12 +7,15 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from outline.saliency import isolate_subject
+
 
 def preprocess(
     image_path: Path,
     blur_radius: int = 3,
     enhance_contrast: bool = False,
     denoise: bool = False,
+    isolate_subject_flag: bool = False,
 ) -> np.ndarray:
     """Load image, convert to greyscale, apply preprocessing.
 
@@ -21,6 +24,7 @@ def preprocess(
         blur_radius: Gaussian blur kernel size (must be odd, default 3)
         enhance_contrast: Apply CLAHE for local contrast enhancement (default False)
         denoise: Apply bilateral filter to reduce texture noise (default False)
+        isolate_subject_flag: Apply saliency-guided background suppression (default False)
 
     Returns:
         Greyscale numpy array (uint8, single channel)
@@ -34,6 +38,11 @@ def preprocess(
 
     img = Image.open(image_path).convert("L")
     arr = np.array(img, dtype=np.uint8)
+
+    # Apply saliency-guided subject isolation for photos
+    # Suppresses background noise while preserving subject edges
+    if isolate_subject_flag:
+        arr = isolate_subject(arr)
 
     # Apply CLAHE for local contrast enhancement
     # Helps with low-contrast regions that would otherwise produce no edges

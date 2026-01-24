@@ -16,6 +16,7 @@ class Preset:
     simplify: float
     enhance_contrast: bool = False
     denoise: bool = False
+    isolate_subject: bool = False
 
 
 PRESETS: dict[str, Preset] = {
@@ -28,6 +29,7 @@ PRESETS: dict[str, Preset] = {
         simplify=1.0,
         enhance_contrast=True,
         denoise=True,
+        isolate_subject=True,
     ),
     "artwork": Preset(
         canny_low=80,

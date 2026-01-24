@@ -411,6 +411,7 @@ def main(
         click.echo(f"  blur={config.blur}, despeckle={config.despeckle}")
         click.echo(f"  close_gaps={config.close_gaps}, simplify={config.simplify}")
         click.echo(f"  enhance_contrast={config.enhance_contrast}, denoise={config.denoise}")
+        click.echo(f"  isolate_subject={config.isolate_subject}")
 
     # Directory mode
     if input_path.is_dir():

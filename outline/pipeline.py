@@ -122,6 +122,8 @@ def process(
     with timed("preprocess", verbose):
         if verbose:
             extras = []
+            if config.isolate_subject:
+                extras.append("subject isolation")
             if config.enhance_contrast:
                 extras.append("CLAHE")
             if config.denoise:
@@ -133,6 +135,7 @@ def process(
             blur_radius=config.blur,
             enhance_contrast=config.enhance_contrast,
             denoise=config.denoise,
+            isolate_subject_flag=config.isolate_subject,
         )
 
     if keep_intermediates and debug_dir:
