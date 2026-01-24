@@ -169,9 +169,15 @@ def generate_report(output_dir: Path, files: list[Path]) -> Path:
         items = groups[source_name]
         items_html = []
         for preset, filepath in sorted(items, key=lambda x: x[0]):
+            # Compute relative path from output_dir to file
+            try:
+                relative_path = filepath.relative_to(output_dir)
+            except ValueError:
+                # File not under output_dir, use absolute path
+                relative_path = filepath
             items_html.append(
                 PRESET_ITEM_TEMPLATE.format(
-                    filename=filepath.name,
+                    filename=str(relative_path),
                     preset=preset,
                 )
             )
