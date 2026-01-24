@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from outline.cli import main
+from outline.presets import PRESETS
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff"}
@@ -58,12 +59,21 @@ class TestE2EWithRealImages:
         assert "</svg>" in content
         assert "<path" in content.lower()
 
-    def test_e2e_varied_images(self, varied_image: Path, tmp_path: Path) -> None:
-        """Test conversion with variety of images for visual verification."""
-        output = tmp_path / f"{varied_image.stem}.svg"
+    @pytest.fixture(params=["high", "medium", "low"])
+    def preset_name(self, request: pytest.FixtureRequest) -> str:
+        """Return preset names for testing."""
+        return request.param
+
+    def test_e2e_varied_images(
+        self, varied_image: Path, preset_name: str, tmp_path: Path
+    ) -> None:
+        """Test each image with high/medium/low presets for visual comparison."""
+        output = tmp_path / f"{varied_image.stem}-{preset_name}.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(varied_image), "-o", str(output)])
+        result = runner.invoke(
+            main, [str(varied_image), "-o", str(output), "--preset", preset_name]
+        )
 
         assert result.exit_code == 0, f"CLI failed on {varied_image.name}: {result.output}"
         assert output.exists()

@@ -29,13 +29,11 @@ test: dev
 	@mkdir -p $(TEST_OUTPUT)
 	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
-	@echo "Converting to PNG and opening in Preview..."
+	@echo "Sample outputs:"
 	@for svg in $(TEST_OUTPUT)/test_e2e_varied_images_*0/*.svg; do \
-		png="$${svg%.svg}.png"; \
-		magick "$$svg" "$$png" && open -a Preview "$$png"; \
-		sleep 0.3; \
+		echo "$$svg"; \
+		magick "$$svg" png:- 2>/dev/null | timg -g 80x25 - 2>/dev/null || true; \
 	done
-	@echo "Done."
 
 lint: dev
 	$(VENV)/bin/ruff check outline/ tests/
