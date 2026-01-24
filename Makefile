@@ -31,8 +31,8 @@ test: dev
 	@echo ""
 	@$(PYTHON) -c "from outline.report import generate_report, open_in_browser; \
 		from pathlib import Path; \
-		svgs = list(Path('$(TEST_OUTPUT)').rglob('*.svg')); \
-		print(f'Found {len(svgs)} SVG files'); \
+		svgs = [f for f in Path('$(TEST_OUTPUT)').rglob('*.svg') if 'test_e2e' in str(f)]; \
+		print(f'Found {len(svgs)} SVG files from e2e tests'); \
 		p = generate_report(Path('$(TEST_OUTPUT)'), svgs) if svgs else None; \
 		print(f'HTML report: {p}') if p else None; \
 		open_in_browser(p) if p else None"
