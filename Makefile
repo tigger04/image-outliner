@@ -29,11 +29,9 @@ test: dev
 	@mkdir -p $(TEST_OUTPUT)
 	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
-	@echo "Sample outputs:"
-	@for svg in $(TEST_OUTPUT)/test_e2e_varied_images_*0/*.svg; do \
-		echo "$$svg"; \
-		magick "$$svg" png:- 2>/dev/null | timg -g 80x25 - 2>/dev/null || true; \
-	done
+	@echo "Test outputs saved to: $(TEST_OUTPUT)/"
+	@echo "SVG files:"
+	@find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -20 || true
 
 lint: dev
 	$(VENV)/bin/ruff check outline/ tests/

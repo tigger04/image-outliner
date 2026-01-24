@@ -59,15 +59,15 @@ class TestE2EWithRealImages:
         assert "</svg>" in content
         assert "<path" in content.lower()
 
-    @pytest.fixture(params=["high", "medium", "low"])
+    @pytest.fixture(params=list(PRESETS.keys()))
     def preset_name(self, request: pytest.FixtureRequest) -> str:
-        """Return preset names for testing."""
+        """Return all preset names for testing."""
         return request.param
 
     def test_e2e_varied_images(
         self, varied_image: Path, preset_name: str, tmp_path: Path
     ) -> None:
-        """Test each image with high/medium/low presets for visual comparison."""
+        """Test each image with all presets for comparison."""
         output = tmp_path / f"{varied_image.stem}-{preset_name}.svg"
 
         runner = CliRunner()
