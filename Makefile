@@ -29,9 +29,13 @@ test: dev
 	@mkdir -p $(TEST_OUTPUT)
 	$(VENV)/bin/pytest tests/ -v --basetemp=$(TEST_OUTPUT)
 	@echo ""
-	@echo "Test outputs saved to: $(TEST_OUTPUT)/"
-	@echo "SVG files:"
-	@find $(TEST_OUTPUT) -name "*.svg" -type f 2>/dev/null | head -20 || true
+	@$(PYTHON) -c "from outline.report import generate_report, open_in_browser; \
+		from pathlib import Path; \
+		svgs = list(Path('$(TEST_OUTPUT)').rglob('*.svg')); \
+		print(f'Found {len(svgs)} SVG files'); \
+		p = generate_report(Path('$(TEST_OUTPUT)'), svgs) if svgs else None; \
+		print(f'HTML report: {p}') if p else None; \
+		open_in_browser(p) if p else None"
 
 lint: dev
 	$(VENV)/bin/ruff check outline/ tests/

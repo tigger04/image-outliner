@@ -19,8 +19,7 @@ def get_test_images() -> list[Path]:
     if not FIXTURES_DIR.exists():
         return []
     return sorted(
-        p for p in FIXTURES_DIR.iterdir()
-        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+        p for p in FIXTURES_DIR.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
     )
 
 
@@ -45,11 +44,12 @@ class TestE2EWithRealImages:
         return request.param
 
     def test_e2e_basic_conversion(self, real_image: Path, tmp_path: Path) -> None:
-        """Full pipeline converts real image to valid SVG."""
+        """Full pipeline converts real image to valid SVG with explicit preset."""
         output = tmp_path / "output.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output)])
+        # Use explicit preset to get single-file output
+        result = runner.invoke(main, [str(real_image), "-o", str(output), "--preset", "medium"])
 
         assert result.exit_code == 0, f"CLI failed: {result.output}"
         assert output.exists()
@@ -64,9 +64,7 @@ class TestE2EWithRealImages:
         """Return all preset names for testing."""
         return request.param
 
-    def test_e2e_varied_images(
-        self, varied_image: Path, preset_name: str, tmp_path: Path
-    ) -> None:
+    def test_e2e_varied_images(self, varied_image: Path, preset_name: str, tmp_path: Path) -> None:
         """Test each image with all presets for comparison."""
         output = tmp_path / f"{varied_image.stem}-{preset_name}.svg"
 
@@ -84,7 +82,10 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--verbose"])
+        # Use explicit preset to get single-file verbose output
+        result = runner.invoke(
+            main, [str(real_image), "-o", str(output), "--verbose", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         assert "preprocess:" in result.output
@@ -97,7 +98,10 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--keep-intermediates"])
+        # Use explicit preset for single-file output
+        result = runner.invoke(
+            main, [str(real_image), "-o", str(output), "--keep-intermediates", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
 
@@ -123,7 +127,10 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.pdf"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--format", "pdf"])
+        # Use explicit preset for single-file output
+        result = runner.invoke(
+            main, [str(real_image), "-o", str(output), "--format", "pdf", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         content = output.read_bytes()
@@ -134,7 +141,10 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.eps"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--format", "eps"])
+        # Use explicit preset for single-file output
+        result = runner.invoke(
+            main, [str(real_image), "-o", str(output), "--format", "eps", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         content = output.read_bytes()
@@ -145,7 +155,10 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--invert"])
+        # Use explicit preset for single-file output
+        result = runner.invoke(
+            main, [str(real_image), "-o", str(output), "--invert", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         content = output.read_text()
@@ -156,7 +169,11 @@ class TestE2EWithRealImages:
         output = tmp_path / "output.svg"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(real_image), "-o", str(output), "--stroke-width", "2.5"])
+        # Use explicit preset for single-file output
+        result = runner.invoke(
+            main,
+            [str(real_image), "-o", str(output), "--stroke-width", "2.5", "--preset", "medium"],
+        )
 
         assert result.exit_code == 0
         content = output.read_text()
@@ -186,7 +203,8 @@ class TestE2EBatchProcessing:
         output_dir = tmp_path / "output"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir)])
+        # Use explicit preset for predictable single-preset output
+        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert result.exit_code == 0
         assert "Completed:" in result.output
@@ -200,7 +218,10 @@ class TestE2EBatchProcessing:
         output_dir = tmp_path / "output"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir), "--quiet"])
+        # Use explicit preset for predictable output
+        result = runner.invoke(
+            main, [str(image_dir), "-o", str(output_dir), "--quiet", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         assert result.output == ""
@@ -210,12 +231,78 @@ class TestE2EBatchProcessing:
         output_dir = tmp_path / "output"
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(image_dir), "-o", str(output_dir), "--format", "pdf"])
+        # Use explicit preset for predictable output
+        result = runner.invoke(
+            main, [str(image_dir), "-o", str(output_dir), "--format", "pdf", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
 
         outputs = list(output_dir.glob("*.pdf"))
         assert len(outputs) >= 1
+
+
+@pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")
+@pytest.mark.skipif(not has_real_fixture(), reason="test fixtures not available")
+class TestE2EAllPresetsMode:
+    """Tests for the all-presets comparison mode."""
+
+    @pytest.fixture
+    def real_image(self) -> Path:
+        """Return path to a real test image."""
+        return get_test_images()[0]
+
+    def test_no_preset_runs_all_presets(
+        self, real_image: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without --preset, all presets are run and HTML report generated."""
+        monkeypatch.chdir(tmp_path)
+
+        runner = CliRunner()
+        # No --preset specified, also suppress browser
+        result = runner.invoke(main, [str(real_image), "-o", "ignored.svg", "--no-browser"])
+
+        assert result.exit_code == 0
+        assert "Running all" in result.output
+        assert "presets" in result.output
+
+        # Check outputs directory was created
+        outputs_dir = tmp_path / "outputs"
+        assert outputs_dir.exists()
+
+        # Should have subdirectory with timestamp
+        subdirs = list(outputs_dir.iterdir())
+        assert len(subdirs) == 1
+
+        # Should have 6 SVG files (one per preset)
+        svgs = list(subdirs[0].glob("*.svg"))
+        assert len(svgs) == 6
+
+        # Should have HTML report
+        html = subdirs[0] / "index.html"
+        assert html.exists()
+
+    def test_all_presets_with_directory_input(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """All-presets mode works with directory input."""
+        monkeypatch.chdir(tmp_path)
+
+        # Create input directory with one image
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        shutil.copy(get_test_images()[0], input_dir / "test.jpg")
+
+        runner = CliRunner()
+        result = runner.invoke(main, [str(input_dir), "-o", "ignored", "--no-browser"])
+
+        assert result.exit_code == 0
+
+        # Should have outputs with all presets
+        outputs_dir = tmp_path / "outputs"
+        subdirs = list(outputs_dir.iterdir())
+        svgs = list(subdirs[0].glob("*.svg"))
+        assert len(svgs) == 6  # 1 image × 6 presets
 
 
 @pytest.mark.skipif(not shutil.which("potrace"), reason="potrace not installed")

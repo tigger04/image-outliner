@@ -38,6 +38,9 @@ ENV/
 htmlcov/
 test-output/
 
+# Output directories
+outputs/
+
 # Linting
 .ruff_cache/
 

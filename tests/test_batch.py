@@ -178,7 +178,8 @@ class TestCLIBatchProcessing:
     def test_batch_processes_all_images(self, input_dir: Path, output_dir: Path) -> None:
         """All images in directory are processed."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir)])
+        # Use explicit preset for predictable single-preset output
+        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert result.exit_code == 0
         assert (output_dir / "one.svg").exists()
@@ -188,14 +189,14 @@ class TestCLIBatchProcessing:
     def test_batch_reports_count(self, input_dir: Path, output_dir: Path) -> None:
         """Reports number of images found."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir)])
+        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert "Found 3 images" in result.output
 
     def test_batch_reports_progress(self, input_dir: Path, output_dir: Path) -> None:
         """Shows progress during processing."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir)])
+        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert "[1/3]" in result.output
         assert "[2/3]" in result.output
@@ -204,7 +205,9 @@ class TestCLIBatchProcessing:
     def test_batch_quiet_mode(self, input_dir: Path, output_dir: Path) -> None:
         """Quiet mode suppresses progress output."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--quiet"])
+        result = runner.invoke(
+            main, [str(input_dir), "-o", str(output_dir), "--quiet", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         assert result.output == ""
@@ -214,7 +217,9 @@ class TestCLIBatchProcessing:
     def test_batch_pdf_format(self, input_dir: Path, output_dir: Path) -> None:
         """Batch processes to PDF format."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--format", "pdf"])
+        result = runner.invoke(
+            main, [str(input_dir), "-o", str(output_dir), "--format", "pdf", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         assert (output_dir / "one.pdf").exists()
@@ -229,7 +234,7 @@ class TestCLIBatchProcessing:
         create_test_image(nested / "nested.jpg")
 
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir)])
+        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert result.exit_code == 0
         assert (output_dir / "root.svg").exists()
@@ -250,7 +255,7 @@ class TestCLIBatchProcessing:
     def test_batch_completion_message(self, input_dir: Path, output_dir: Path) -> None:
         """Shows completion summary."""
         runner = CliRunner()
-        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir)])
+        result = runner.invoke(main, [str(input_dir), "-o", str(output_dir), "--preset", "medium"])
 
         assert "Completed: 3/3" in result.output
 
@@ -267,10 +272,10 @@ class TestCLIFormats:
         return path
 
     def test_svg_format_default(self, sample_image: Path, tmp_path: Path) -> None:
-        """SVG is the default format."""
+        """SVG is the default format with explicit preset."""
         output = tmp_path / "output.svg"
         runner = CliRunner()
-        result = runner.invoke(main, [str(sample_image), "-o", str(output)])
+        result = runner.invoke(main, [str(sample_image), "-o", str(output), "--preset", "medium"])
 
         assert result.exit_code == 0
         content = output.read_text()
@@ -280,7 +285,9 @@ class TestCLIFormats:
         """PDF format produces binary output."""
         output = tmp_path / "output.pdf"
         runner = CliRunner()
-        result = runner.invoke(main, [str(sample_image), "-o", str(output), "--format", "pdf"])
+        result = runner.invoke(
+            main, [str(sample_image), "-o", str(output), "--format", "pdf", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         content = output.read_bytes()
@@ -290,7 +297,9 @@ class TestCLIFormats:
         """EPS format produces valid PostScript."""
         output = tmp_path / "output.eps"
         runner = CliRunner()
-        result = runner.invoke(main, [str(sample_image), "-o", str(output), "--format", "eps"])
+        result = runner.invoke(
+            main, [str(sample_image), "-o", str(output), "--format", "eps", "--preset", "medium"]
+        )
 
         assert result.exit_code == 0
         content = output.read_bytes()
@@ -300,7 +309,10 @@ class TestCLIFormats:
         """Mismatched extension and format is rejected."""
         output = tmp_path / "output.svg"
         runner = CliRunner()
-        result = runner.invoke(main, [str(sample_image), "-o", str(output), "--format", "pdf"])
+        # Use explicit preset to trigger single-file mode
+        result = runner.invoke(
+            main, [str(sample_image), "-o", str(output), "--format", "pdf", "--preset", "medium"]
+        )
 
         assert result.exit_code == 1
         assert ".pdf extension" in result.output

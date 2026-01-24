@@ -9,6 +9,7 @@ import click
 from outline import __version__
 from outline.pipeline import find_images, get_output_path, process
 from outline.presets import PRESETS, get_config
+from outline.report import create_output_dir, generate_report, open_in_browser
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
 
@@ -16,6 +17,65 @@ SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff
 def validate_image_path(path: Path) -> bool:
     """Check if path has a supported image extension."""
     return path.suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def process_all_presets(
+    input_path: Path,
+    output_dir: Path,
+    stroke_width: float,
+    invert: bool,
+    output_format: str,
+    quiet: bool,
+    verbose: bool,
+    keep_intermediates: bool,
+) -> list[Path]:
+    """Process a single image with all presets.
+
+    Args:
+        input_path: Path to input image
+        output_dir: Directory for output files
+        stroke_width: SVG stroke width
+        invert: Invert colours
+        output_format: Output format (svg, pdf, eps)
+        quiet: Suppress progress output
+        verbose: Print processing details
+        keep_intermediates: Save intermediate files
+
+    Returns:
+        List of generated output file paths
+    """
+    outputs = []
+    preset_names = list(PRESETS.keys())
+
+    if not quiet:
+        click.echo(f"Processing {input_path.name} with {len(preset_names)} presets...")
+
+    for preset_name in preset_names:
+        config = get_config(preset_name)
+        output_file = output_dir / f"{input_path.stem}-{preset_name}.{output_format}"
+
+        if verbose and not quiet:
+            click.echo(f"  {preset_name}...", nl=False)
+
+        try:
+            process(
+                input_path,
+                output_file,
+                config=config,
+                stroke_width=stroke_width,
+                invert=invert,
+                output_format=output_format,
+                verbose=False,
+                keep_intermediates=keep_intermediates,
+            )
+            outputs.append(output_file)
+            if verbose and not quiet:
+                click.echo(" done")
+        except Exception as e:
+            if not quiet:
+                click.echo(f" FAILED: {e}")
+
+    return outputs
 
 
 def process_directory(
@@ -28,50 +88,90 @@ def process_directory(
     quiet: bool,
     verbose: bool,
     keep_intermediates: bool,
-) -> int:
+    all_presets: bool = False,
+) -> tuple[int, list[Path]]:
     """Process all images in a directory.
 
-    Returns exit code: 0=all success, 1=some failed, 2=all failed.
+    Args:
+        input_dir: Directory containing input images
+        output_dir: Directory for output files
+        config: Preset configuration (ignored if all_presets=True)
+        stroke_width: SVG stroke width
+        invert: Invert colours
+        output_format: Output format
+        quiet: Suppress progress output
+        verbose: Print processing details
+        keep_intermediates: Save intermediate files
+        all_presets: Run all presets for each image
+
+    Returns:
+        Tuple of (exit_code, list of output files)
+        Exit codes: 0=all success, 1=some failed, 2=all failed
     """
     images = find_images(input_dir)
     total = len(images)
+    all_outputs: list[Path] = []
 
     if total == 0:
         click.echo(f"No supported images found in {input_dir}", err=True)
-        return 2
+        return 2, []
 
     if not quiet:
-        click.echo(f"Found {total} images")
+        if all_presets:
+            click.echo(f"Found {total} images, processing with all {len(PRESETS)} presets")
+        else:
+            click.echo(f"Found {total} images")
 
     succeeded = 0
     failed = 0
     failures: list[tuple[Path, str]] = []
 
     for i, image in enumerate(images, 1):
-        if not quiet:
-            click.echo(f"[{i}/{total}] {image.name}", nl=False)
-
-        output = get_output_path(image, input_dir, output_dir, output_format)
-
-        try:
-            process(
+        if all_presets:
+            if not quiet:
+                click.echo(f"[{i}/{total}] {image.name}")
+            outputs = process_all_presets(
                 image,
-                output,
-                config=config,
-                stroke_width=stroke_width,
-                invert=invert,
-                output_format=output_format,
-                verbose=False,
+                output_dir,
+                stroke_width,
+                invert,
+                output_format,
+                quiet=True,
+                verbose=verbose,
                 keep_intermediates=keep_intermediates,
             )
+            if outputs:
+                all_outputs.extend(outputs)
+                succeeded += 1
+            else:
+                failed += 1
+                failures.append((image, "All presets failed"))
+        else:
             if not quiet:
-                click.echo(" done")
-            succeeded += 1
-        except Exception as e:
-            if not quiet:
-                click.echo(f" FAILED: {e}")
-            failed += 1
-            failures.append((image, str(e)))
+                click.echo(f"[{i}/{total}] {image.name}", nl=False)
+
+            output = get_output_path(image, input_dir, output_dir, output_format)
+
+            try:
+                process(
+                    image,
+                    output,
+                    config=config,
+                    stroke_width=stroke_width,
+                    invert=invert,
+                    output_format=output_format,
+                    verbose=False,
+                    keep_intermediates=keep_intermediates,
+                )
+                if not quiet:
+                    click.echo(" done")
+                succeeded += 1
+                all_outputs.append(output)
+            except Exception as e:
+                if not quiet:
+                    click.echo(f" FAILED: {e}")
+                failed += 1
+                failures.append((image, str(e)))
 
     if not quiet:
         click.echo(f"\nCompleted: {succeeded}/{total}")
@@ -84,10 +184,10 @@ def process_directory(
             click.echo(f"  {path}: {error}", err=True)
 
     if failed == total:
-        return 2
+        return 2, all_outputs
     elif failed > 0:
-        return 1
-    return 0
+        return 1, all_outputs
+    return 0, all_outputs
 
 
 @click.command()
@@ -112,7 +212,12 @@ def process_directory(
     "--preset",
     type=click.Choice(list(PRESETS.keys())),
     default=None,
-    help="Preset configuration (default: medium)",
+    help="Preset configuration (default: run all presets for comparison)",
+)
+@click.option(
+    "--no-browser",
+    is_flag=True,
+    help="Don't open HTML report in browser",
 )
 @click.option(
     "--canny-low",
@@ -193,6 +298,7 @@ def main(
     output_path: Path,
     output_format: str,
     preset: str | None,
+    no_browser: bool,
     canny_low: int | None,
     canny_high: int | None,
     blur: int | None,
@@ -210,8 +316,82 @@ def main(
     """Convert bitmap images to monochrome vector outlines.
 
     INPUT_PATH can be a single image file or a directory of images.
-    When processing a directory, output must also be a directory.
+
+    When no --preset is specified, all presets are run for comparison
+    and results are saved to outputs/[timestamp]/ with an HTML viewer.
     """
+    # Check if any parameter overrides are specified (implies single-preset mode)
+    has_overrides = any(
+        x is not None
+        for x in [
+            canny_low,
+            canny_high,
+            blur,
+            despeckle,
+            close_gaps,
+            simplify,
+            enhance_contrast,
+            denoise,
+        ]
+    )
+
+    # Determine if we should run all presets
+    run_all_presets = preset is None and not has_overrides
+
+    if run_all_presets:
+        # Multi-preset comparison mode
+        output_dir = create_output_dir()
+
+        if not quiet:
+            click.echo(f"Running all {len(PRESETS)} presets for comparison")
+            click.echo(f"Output directory: {output_dir}")
+
+        all_outputs: list[Path] = []
+
+        if input_path.is_dir():
+            exit_code, all_outputs = process_directory(
+                input_path,
+                output_dir,
+                config=None,
+                stroke_width=stroke_width,
+                invert=invert,
+                output_format=output_format,
+                quiet=quiet,
+                verbose=verbose,
+                keep_intermediates=keep_intermediates,
+                all_presets=True,
+            )
+        else:
+            if not validate_image_path(input_path):
+                click.echo(f"Error: Unsupported image format: {input_path.suffix}", err=True)
+                click.echo(
+                    f"Supported formats: {', '.join(sorted(SUPPORTED_EXTENSIONS))}", err=True
+                )
+                sys.exit(1)
+
+            all_outputs = process_all_presets(
+                input_path,
+                output_dir,
+                stroke_width,
+                invert,
+                output_format,
+                quiet,
+                verbose,
+                keep_intermediates,
+            )
+            exit_code = 0 if all_outputs else 2
+
+        # Generate HTML report
+        if all_outputs:
+            report_path = generate_report(output_dir, all_outputs)
+            if not quiet:
+                click.echo(f"\nHTML report: {report_path}")
+            if not no_browser:
+                open_in_browser(report_path)
+
+        sys.exit(exit_code)
+
+    # Single preset mode (original behaviour)
     config = get_config(
         preset,
         canny_low=canny_low,
@@ -233,7 +413,7 @@ def main(
 
     # Directory mode
     if input_path.is_dir():
-        exit_code = process_directory(
+        exit_code, _ = process_directory(
             input_path,
             output_path,
             config,
@@ -243,6 +423,7 @@ def main(
             quiet,
             verbose,
             keep_intermediates,
+            all_presets=False,
         )
         sys.exit(exit_code)
 
